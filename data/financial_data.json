@@ -1,0 +1,59 @@
+{
+    "admin": {
+        "assets": {
+            "cash_savings": 0,
+            "deposits": 0,
+            "stocks": 0,
+            "crypto": 0,
+            "vehicles": 20000000,
+            "other_assets": 0
+        },
+        "liabilities": {
+            "car_loan": 0,
+            "credit_card": 0,
+            "personal_loan": 1000000,
+            "other_liabilities": 199900000
+        },
+        "last_updated": "2026-02-11T17:06:35.696524"
+    },
+    "hanif": {
+        "assets": {
+            "cash_savings": 1000000,
+            "deposits": 50000,
+            "stocks": 300000,
+            "crypto": 1000,
+            "vehicles": 25000,
+            "other_assets": 30000
+        },
+        "liabilities": {
+            "car_loan": 0,
+            "credit_card": 0,
+            "personal_loan": 0,
+            "other_liabilities": 250000000
+        },
+        "analysis_history": [
+            {
+                "analysis": {
+                    "overall_health": " RISIKO TINGGI",
+                    "metrics": {
+                        "total_assets": 1406000,
+                        "total_liabilities": 250000000,
+                        "net_worth": -248594000,
+                        "cash_flow": 3500000,
+                        "savings_ratio": 50.0,
+                        "expense_ratio": 50.0,
+                        "debt_to_asset": 17780.93883357041,
+                        "debt_to_income": 297.61904761904765,
+                        "monthly_income": 7000000,
+                        "monthly_expense": 3500000
+                    },
+                    "analysis_text": "\n- **Net Worth:** -248,594,000 (Total Aset - Total Liabilitas)\n- **Savings Ratio:** 50.0% dari pendapatan bulanan\n- **Debt to Asset:** 17780.9% (Persentase utang terhadap aset)\n- **Monthly Cash Flow:** 3,500,000\n    ",
+                    "recommendations_text": "\n-  Tabungan sudah cukup baik, pertahankan dan tingkatkan\n-  Prioritaskan pembayaran utang untuk mengurangi rasio\n-  Liabilitas lebih besar dari aset, prioritaskan melunasi hutang\n-  Diversifikasi investasi untuk pertumbuhan jangka panjang\n    ",
+                    "generated_at": "2026-02-12T05:21:00.361098"
+                },
+                "saved_at": "2026-02-12T05:21:33.863422"
+            }
+        ],
+        "last_updated": "2026-02-12T05:26:53.660594"
+    }
+}

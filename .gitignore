@@ -1,0 +1,37 @@
+# Python cache/bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+.venv_clean/
+venv/
+env/
+ENV/
+
+# Tool/cache folders
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# OS/editor artifacts
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Runtime logs/temp
+*.log
+*.tmp
+*.temp
+
+# Local app data / user sessions (avoid committing personal data)
+data/sessions.json
+data/users.json
+data/*.json
+!data/financial_data.json
+!data/finance_dummy.csv
