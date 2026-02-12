@@ -430,6 +430,31 @@ def load_financial_analysis_history(username):
     return []
 
 
+def delete_financial_analysis_by_index(username, history_index):
+    """Delete one analysis history record by its original index."""
+    try:
+        if username == 'admin':
+            return False, "Riwayat analisis tidak tersedia untuk akun admin"
+
+        user_entry = _load_user_financial_entry(username) or {}
+        history = user_entry.get('analysis_history', [])
+        if not isinstance(history, list):
+            return False, "Format riwayat analisis tidak valid"
+
+        if history_index < 0 or history_index >= len(history):
+            return False, "Index riwayat tidak ditemukan"
+
+        del history[history_index]
+        user_entry['analysis_history'] = history
+        user_entry['last_updated'] = datetime.now().isoformat()
+
+        if _save_user_financial_entry(username, user_entry):
+            return True, "Riwayat analisis berhasil dihapus"
+        return False, "Gagal menyimpan perubahan riwayat"
+    except Exception as e:
+        return False, f"Gagal menghapus riwayat: {str(e)}"
+
+
 # =====================
 # SESSION PERSISTENCE
 # =====================
@@ -1142,7 +1167,8 @@ def show_history_page():
 
     st.success(f"Ditemukan {len(history)} riwayat analisis untuk akun @{st.session_state.username}.")
 
-    for idx, item in enumerate(reversed(history), 1):
+    reversed_history = list(reversed(list(enumerate(history))))
+    for idx, (original_index, item) in enumerate(reversed_history, 1):
         analysis = item.get('analysis', {})
         saved_at = item.get('saved_at', '-')
         health = analysis.get('overall_health', '-')
@@ -1152,14 +1178,40 @@ def show_history_page():
 
         title = f"Riwayat #{idx} | Periode: {period_month} {period_year} | Status: {health} | Disimpan: {saved_at}"
         with st.expander(title):
+            delete_col1, delete_col2 = st.columns([4, 1])
+            with delete_col2:
+                if st.button(" Hapus Log", key=f"delete_history_{original_index}", use_container_width=True):
+                    ok, msg = delete_financial_analysis_by_index(st.session_state.username, original_index)
+                    if ok:
+                        st.success(msg)
+                        st.rerun()
+                    else:
+                        st.error(msg)
+
             st.markdown(f"**Periode Data:** {period_month} {period_year}")
             st.markdown(f"**Waktu Generate:** {generated_at}")
             st.markdown(f"**Waktu Simpan:** {saved_at}")
 
             metrics = analysis.get('metrics', {})
             if metrics:
-                st.markdown("**Metrik Utama:**")
-                st.json(metrics)
+                st.markdown("#### Ringkasan Keuangan")
+                col_kpi1, col_kpi2, col_kpi3, col_kpi4 = st.columns(4)
+                with col_kpi1:
+                    st.metric("Total Aset", format_currency(metrics.get('total_assets', 0)))
+                with col_kpi2:
+                    st.metric("Total Liabilitas", format_currency(metrics.get('total_liabilities', 0)))
+                with col_kpi3:
+                    st.metric("Net Worth", format_currency(metrics.get('net_worth', 0)))
+                with col_kpi4:
+                    st.metric("Cash Flow", format_currency(metrics.get('cash_flow', 0)))
+
+                col_r1, col_r2, col_r3 = st.columns(3)
+                with col_r1:
+                    st.metric("Savings Ratio", f"{metrics.get('savings_ratio', 0):.2f}%")
+                with col_r2:
+                    st.metric("Debt to Asset", f"{metrics.get('debt_to_asset', 0):.2f}%")
+                with col_r3:
+                    st.metric("Debt to Income", f"{metrics.get('debt_to_income', 0):.2f}%")
 
             analysis_text = analysis.get('analysis_text')
             if analysis_text:
@@ -1170,6 +1222,132 @@ def show_history_page():
             if recommendations_text:
                 st.markdown("**Rekomendasi:**")
                 st.write(recommendations_text)
+
+            expert_result = analysis.get('expert_result', {})
+            ml_prediction = analysis.get('ml_prediction', {})
+            hybrid_decision = analysis.get('hybrid_decision', {})
+
+            if expert_result or ml_prediction or hybrid_decision:
+                st.markdown("#### Hybrid AI Snapshot")
+                if expert_result:
+                    st.markdown(f"**Status Sistem Pakar:** {expert_result.get('status', '-')}")
+                if ml_prediction:
+                    st.markdown(
+                        f"**Prediksi ML:** {ml_prediction.get('prediction', '-')} "
+                        f"({ml_prediction.get('confidence', 0.0):.2%})"
+                    )
+                    confidence_scores = ml_prediction.get('confidence_scores', {})
+                    if confidence_scores:
+                        conf_df = pd.DataFrame(
+                            {
+                                'Class': list(confidence_scores.keys()),
+                                'Confidence': [round(v, 4) for v in confidence_scores.values()]
+                            }
+                        )
+                        st.dataframe(conf_df, use_container_width=True, hide_index=True)
+                if hybrid_decision:
+                    st.markdown(f"**Final Hybrid Decision:** {hybrid_decision.get('final_status', '-')}")
+                    st.markdown(f"**Confidence Level:** {hybrid_decision.get('confidence_level', '-')}")
+                    st.markdown(f"**Alasan:** {hybrid_decision.get('reason', '-')}")
+
+            model_evaluation = analysis.get('model_evaluation', {})
+            if model_evaluation:
+                st.markdown("#### Model Evaluation (Academic)")
+                col_m1, col_m2, col_m3, col_m4 = st.columns(4)
+                with col_m1:
+                    st.metric("Accuracy Train", f"{model_evaluation.get('accuracy_train', 0):.2%}")
+                with col_m2:
+                    st.metric("Accuracy Test", f"{model_evaluation.get('accuracy_test', 0):.2%}")
+                with col_m3:
+                    st.metric("F1 Macro", f"{model_evaluation.get('f1_macro', 0):.4f}")
+                with col_m4:
+                    st.metric("AUC Macro", f"{model_evaluation.get('roc_auc_macro', 0):.4f}")
+
+                col_m5, col_m6, col_m7, col_m8 = st.columns(4)
+                with col_m5:
+                    st.metric("Precision Macro", f"{model_evaluation.get('precision_macro', 0):.4f}")
+                with col_m6:
+                    st.metric("Recall Macro", f"{model_evaluation.get('recall_macro', 0):.4f}")
+                with col_m7:
+                    st.metric("CV Mean Accuracy", f"{model_evaluation.get('cv_mean_accuracy', 0):.4f}")
+                with col_m8:
+                    st.metric("CV Std Dev", f"{model_evaluation.get('cv_std_accuracy', 0):.4f}")
+
+                overfitting_warning = model_evaluation.get('overfitting_warning', False)
+                overfitting_gap = model_evaluation.get('overfitting_gap', 0.0)
+                if overfitting_warning:
+                    st.warning(f"Model berpotensi overfitting (gap train-test: {overfitting_gap:.2%})")
+                else:
+                    st.success(f"Tidak ada overfitting signifikan (gap train-test: {overfitting_gap:.2%})")
+
+                # Render charts from saved JSON-compatible data
+                class_names = model_evaluation.get('class_names', [])
+                confusion_matrix_data = model_evaluation.get('confusion_matrix', [])
+                if class_names and confusion_matrix_data:
+                    history_cm_fig = go.Figure(
+                        data=go.Heatmap(
+                            z=confusion_matrix_data,
+                            x=class_names,
+                            y=class_names,
+                            colorscale='Blues',
+                            showscale=True,
+                            text=confusion_matrix_data,
+                            texttemplate="%{text}"
+                        )
+                    )
+                    history_cm_fig.update_layout(
+                        title="Confusion Matrix (Saved)",
+                        xaxis_title="Predicted Label",
+                        yaxis_title="True Label"
+                    )
+                    st.plotly_chart(
+                        history_cm_fig,
+                        use_container_width=True,
+                        key=f"history_cm_chart_{original_index}"
+                    )
+
+                roc_curves = model_evaluation.get('roc_curves', {})
+                if roc_curves:
+                    history_roc_fig = go.Figure()
+                    for class_name, roc_data in roc_curves.items():
+                        history_roc_fig.add_trace(
+                            go.Scatter(
+                                x=roc_data.get('fpr', []),
+                                y=roc_data.get('tpr', []),
+                                mode='lines',
+                                name=f"{class_name} (AUC={roc_data.get('auc', 0):.3f})"
+                            )
+                        )
+                    history_roc_fig.add_trace(
+                        go.Scatter(
+                            x=[0, 1],
+                            y=[0, 1],
+                            mode='lines',
+                            name='Random Baseline',
+                            line={'dash': 'dash', 'color': 'gray'}
+                        )
+                    )
+                    history_roc_fig.update_layout(
+                        title='ROC Curve (Saved)',
+                        xaxis_title='False Positive Rate',
+                        yaxis_title='True Positive Rate'
+                    )
+                    st.plotly_chart(
+                        history_roc_fig,
+                        use_container_width=True,
+                        key=f"history_roc_chart_{original_index}"
+                    )
+
+                auc_per_class = model_evaluation.get('roc_auc_per_class', {})
+                if auc_per_class:
+                    auc_df = pd.DataFrame(
+                        {
+                            'Class': list(auc_per_class.keys()),
+                            'AUC': [round(v, 4) for v in auc_per_class.values()]
+                        }
+                    )
+                    st.markdown("**AUC per Kelas (Saved)**")
+                    st.dataframe(auc_df, use_container_width=True, hide_index=True)
 
 
 def format_currency(value):
@@ -1589,6 +1767,43 @@ def main():
                 st.markdown(f"**Final Hybrid Decision:** {hybrid_decision.get('final_status')}")
                 st.markdown(f"**Confidence Level:** {hybrid_decision.get('confidence_level')}")
                 st.markdown(f"**Alasan:** {hybrid_decision.get('reason')}")
+
+                # Enrich saved snapshot so History mirrors dashboard analysis content
+                model_evaluation_snapshot = {}
+                if ml_info:
+                    model_evaluation_snapshot = {
+                        'accuracy_train': ml_info.get('accuracy_train', 0.0),
+                        'accuracy_test': ml_info.get('accuracy_test', 0.0),
+                        'precision_macro': ml_info.get('precision_macro', 0.0),
+                        'recall_macro': ml_info.get('recall_macro', 0.0),
+                        'f1_macro': ml_info.get('f1_macro', 0.0),
+                        'roc_auc_macro': ml_info.get('roc_auc_macro', 0.0),
+                        'cv_mean_accuracy': ml_info.get('cv_mean_accuracy', 0.0),
+                        'cv_std_accuracy': ml_info.get('cv_std_accuracy', 0.0),
+                        'overfitting_warning': ml_info.get('overfitting_warning', False),
+                        'overfitting_gap': ml_info.get('overfitting_gap', 0.0),
+                        'class_names': ml_info.get('class_names', []),
+                        'confusion_matrix': ml_info.get('confusion_matrix', []),
+                        'roc_curves': ml_info.get('roc_curves', {}),
+                        'roc_auc_per_class': ml_info.get('roc_auc_per_class', {}),
+                        'feature_importance': feature_importance
+                    }
+
+                st.session_state.latest_analysis_record.update(
+                    {
+                        'expert_result': {
+                            'status': expert_result.get('status'),
+                            'explanation': expert_result.get('explanation')
+                        },
+                        'ml_prediction': {
+                            'prediction': ml_pred.get('prediction'),
+                            'confidence': ml_pred.get('confidence', 0.0),
+                            'confidence_scores': ml_pred.get('confidence_scores', {})
+                        },
+                        'hybrid_decision': hybrid_decision,
+                        'model_evaluation': model_evaluation_snapshot
+                    }
+                )
 
                 # Academic explanation
                 st.markdown("---")
