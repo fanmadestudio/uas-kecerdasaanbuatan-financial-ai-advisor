@@ -9,9 +9,15 @@ import pickle
 import pandas as pd
 import numpy as np
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import train_test_split, cross_val_score
 from sklearn.preprocessing import LabelEncoder
-from sklearn.metrics import classification_report, accuracy_score, confusion_matrix
+from sklearn.metrics import (
+    classification_report,
+    accuracy_score,
+    confusion_matrix,
+    roc_curve,
+    roc_auc_score
+)
 
 
 class FinancialMLModel:
@@ -34,6 +40,43 @@ class FinancialMLModel:
         self.label_encoder = None
         self.feature_names = ['income', 'expense', 'savings', 'debt']
         self.target_name = 'financial_status'
+
+    def _build_model(self):
+        """Create a new RandomForest model instance with fixed config."""
+        return RandomForestClassifier(
+            n_estimators=100,
+            max_depth=10,
+            min_samples_split=5,
+            min_samples_leaf=2,
+            random_state=42,
+            n_jobs=-1
+        )
+
+    def _compute_roc_ovr(self, y_true, y_proba):
+        """
+        Compute One-vs-Rest ROC curves and AUC values for each class.
+
+        Returns:
+            tuple: (roc_curves, auc_per_class, auc_macro)
+        """
+        roc_curves = {}
+        auc_per_class = {}
+
+        for class_idx, class_name in enumerate(self.label_encoder.classes_):
+            y_true_binary = (y_true == class_idx).astype(int)
+            y_score = y_proba[:, class_idx]
+            fpr, tpr, _ = roc_curve(y_true_binary, y_score)
+            auc_value = roc_auc_score(y_true_binary, y_score)
+
+            roc_curves[class_name] = {
+                'fpr': fpr.tolist(),
+                'tpr': tpr.tolist(),
+                'auc': float(auc_value)
+            }
+            auc_per_class[class_name] = float(auc_value)
+
+        auc_macro = float(np.mean(list(auc_per_class.values())))
+        return roc_curves, auc_per_class, auc_macro
     
     def train(self, data_path):
         """
@@ -62,20 +105,15 @@ class FinancialMLModel:
         )
         
         # Train Random Forest
-        self.model = RandomForestClassifier(
-            n_estimators=100,
-            max_depth=10,
-            min_samples_split=5,
-            min_samples_leaf=2,
-            random_state=42,
-            n_jobs=-1
-        )
-        
+        self.model = self._build_model()
         self.model.fit(X_train, y_train)
-        
-        # Evaluate model
+
+        # Evaluate model (training and testing)
+        y_train_pred = self.model.predict(X_train)
         y_pred = self.model.predict(X_test)
-        accuracy = accuracy_score(y_test, y_pred)
+        y_proba = self.model.predict_proba(X_test)
+        accuracy_train = accuracy_score(y_train, y_train_pred)
+        accuracy_test = accuracy_score(y_test, y_pred)
 
         # Generate report (both dict and text)
         report_dict = classification_report(
@@ -90,14 +128,46 @@ class FinancialMLModel:
             output_dict=False
         )
 
+        precision_macro = report_dict['macro avg']['precision']
+        recall_macro = report_dict['macro avg']['recall']
+        f1_macro = report_dict['macro avg']['f1-score']
+
         # Confusion matrix
-        conf_mat = confusion_matrix(y_test, y_pred)
+        conf_mat = confusion_matrix(y_test, y_pred, labels=np.arange(len(self.label_encoder.classes_)))
+
+        # ROC / AUC (One-vs-Rest)
+        roc_curves, roc_auc_per_class, roc_auc_macro = self._compute_roc_ovr(y_test, y_proba)
+
+        # Cross-validation (accuracy)
+        cv_model = self._build_model()
+        cv_scores = cross_val_score(cv_model, X, y_encoded, cv=5, scoring='accuracy', n_jobs=-1)
+        cv_mean_accuracy = float(np.mean(cv_scores))
+        cv_std_accuracy = float(np.std(cv_scores))
+
+        # Overfitting detection
+        overfitting_gap = float(abs(accuracy_train - accuracy_test))
+        overfitting_warning = overfitting_gap > 0.10
 
         results = {
-            'accuracy': accuracy,
+            'accuracy': accuracy_test,
+            'accuracy_train': float(accuracy_train),
+            'accuracy_test': float(accuracy_test),
+            'precision_macro': float(precision_macro),
+            'recall_macro': float(recall_macro),
+            'f1_macro': float(f1_macro),
             'classification_report_dict': report_dict,
             'report_text': report_text,
             'confusion_matrix': conf_mat.tolist(),
+            'class_names': self.label_encoder.classes_.tolist(),
+            'roc_curves': roc_curves,
+            'roc_auc_per_class': roc_auc_per_class,
+            'roc_auc_macro': roc_auc_macro,
+            'cv_scores': cv_scores.tolist(),
+            'cv_mean_accuracy': cv_mean_accuracy,
+            'cv_std_accuracy': cv_std_accuracy,
+            'overfitting_gap': overfitting_gap,
+            'overfitting_warning': overfitting_warning,
+            'overfitting_message': "Model berpotensi overfitting" if overfitting_warning else "Model stabil",
             'n_features': len(self.feature_names),
             'n_samples': len(df),
             'test_size': len(X_test)
@@ -228,9 +298,45 @@ def predict_financial_status(income, expense, savings, debt):
     return prediction
 
 
+def get_hybrid_decision(expert_status, ml_status, ml_confidence):
+    """
+    Formal agreement-confidence hybrid decision model.
+
+    Returns:
+        dict: final decision, confidence level, and reason
+    """
+    if expert_status == ml_status:
+        return {
+            'final_status': ml_status,
+            'confidence_level': "HIGH",
+            'reason': "Sistem Pakar dan ML memberikan status yang sama."
+        }
+
+    if ml_confidence > 0.80:
+        return {
+            'final_status': ml_status,
+            'confidence_level': "ML DOMINANT",
+            'reason': "Terjadi konflik, namun confidence ML > 80% sehingga keputusan mengikuti ML."
+        }
+
+    if ml_confidence < 0.60:
+        return {
+            'final_status': expert_status,
+            'confidence_level': "EXPERT DOMINANT",
+            'reason': "Terjadi konflik dan confidence ML < 60%, sehingga keputusan mengikuti Sistem Pakar."
+        }
+
+    return {
+        'final_status': "REVIEW NEEDED",
+        'confidence_level': "MEDIUM",
+        'reason': "Konflik antara Sistem Pakar dan ML dengan confidence ML pada area abu-abu (60%-80%)."
+    }
+
+
 if __name__ == '__main__':
     # For testing purposes
     results = train_financial_model()
     print("Model Training Results:")
-    print(f"Accuracy: {results['accuracy']:.2%}")
-    print(f"\n{results['report']}")
+    print(f"Train Accuracy: {results['accuracy_train']:.2%}")
+    print(f"Test Accuracy: {results['accuracy_test']:.2%}")
+    print(f"Macro F1: {results['f1_macro']:.4f}")

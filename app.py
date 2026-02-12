@@ -12,6 +12,7 @@ Fitur:
 
 import streamlit as st
 import pandas as pd
+import plotly.graph_objects as go
 import hashlib
 import json
 import os
@@ -28,7 +29,8 @@ from expert_system import diagnose_financial_health
 from ml_model import (
     train_financial_model,
     predict_financial_status,
-    FinancialMLModel
+    FinancialMLModel,
+    get_hybrid_decision
 )
 
 # ============================================================================
@@ -1392,7 +1394,9 @@ def main():
                     liabilities,
                     monthly_income=monthly_income,
                     monthly_expense=monthly_expense,
-                    format_currency_func=format_currency
+                    format_currency_func=format_currency,
+                    period_month=period_month,
+                    period_year=int(period_year)
                 )
                 # Keep latest generated analysis so it can be saved on a later rerun
                 st.session_state.latest_analysis_record = {
@@ -1420,28 +1424,24 @@ def main():
                 st.markdown(f"**Status (Sistem Pakar):** {expert_result['status']}")
                 st.markdown(expert_result['explanation'])
 
-                # 2) Machine Learning - ensure model trained
-                model_file = 'financial_model.pkl'
-                encoder_file = 'label_encoder.pkl'
+                # 2) Machine Learning - train and evaluate from real dataset
                 ml_info = None
-                if not (os.path.exists(model_file) and os.path.exists(encoder_file)):
-                    with st.spinner('Melatih model ML (pertama kali atau model tidak ditemukan)...'):
-                        try:
-                            train_results = train_financial_model()
-                            ml_info = train_results
-                            st.success(f"Model terlatih  akurasi test: {train_results.get('accuracy', 0):.2%}")
-                        except Exception as e:
-                            st.error(f"Gagal melatih model: {e}")
-                else:
-                    st.info('Model terdeteksi di folder proyek  memuat model untuk prediksi')
+                with st.spinner('Melatih dan mengevaluasi model ML dari finance_dummy.csv...'):
+                    try:
+                        ml_info = train_financial_model(data_path='data/finance_dummy.csv')
+                        st.success(
+                            f"Model selesai dilatih | Accuracy train: {ml_info.get('accuracy_train', 0):.2%} "
+                            f"| Accuracy test: {ml_info.get('accuracy_test', 0):.2%}"
+                        )
+                    except Exception as e:
+                        st.error(f"Gagal melatih model: {e}")
 
                 # Make ML prediction (always call train_financial_model() before prediction if you prefer retraining)
                 try:
                     ml_pred = predict_financial_status(monthly_income, monthly_expense, savings, debt)
                 except FileNotFoundError:
                     # As a fallback, train then predict
-                    train_results = train_financial_model()
-                    ml_info = train_results
+                    ml_info = train_financial_model(data_path='data/finance_dummy.csv')
                     ml_pred = predict_financial_status(monthly_income, monthly_expense, savings, debt)
 
                 st.subheader(" Machine Learning Prediction")
@@ -1475,17 +1475,102 @@ def main():
                     }
                     st.plotly_chart(fig, use_container_width=True)
 
-                # Show training metrics if available
+                # Show academic model evaluation
                 if ml_info:
-                    st.markdown("**Model Training Metrics (dari proses pelatihan terakhir):**")
-                    st.markdown(f"- Accuracy: {ml_info.get('accuracy', 0):.2%}")
-                    if 'confusion_matrix' in ml_info:
-                        st.markdown("**Confusion Matrix:**")
-                        cm = ml_info.get('confusion_matrix')
-                        st.table(cm)
-                    if 'report_text' in ml_info:
-                        st.markdown("**Classification Report:**")
-                        st.text(ml_info.get('report_text'))
+                    st.markdown("---")
+                    st.markdown("## Model Evaluation (Academic)")
+
+                    col_m1, col_m2, col_m3 = st.columns(3)
+                    with col_m1:
+                        st.metric("Accuracy Train", f"{ml_info.get('accuracy_train', 0):.2%}")
+                    with col_m2:
+                        st.metric("Accuracy Test", f"{ml_info.get('accuracy_test', 0):.2%}")
+                    with col_m3:
+                        st.metric("F1 Macro", f"{ml_info.get('f1_macro', 0):.4f}")
+
+                    col_m4, col_m5, col_m6 = st.columns(3)
+                    with col_m4:
+                        st.metric("Precision Macro", f"{ml_info.get('precision_macro', 0):.4f}")
+                    with col_m5:
+                        st.metric("Recall Macro", f"{ml_info.get('recall_macro', 0):.4f}")
+                    with col_m6:
+                        st.metric("AUC Macro", f"{ml_info.get('roc_auc_macro', 0):.4f}")
+
+                    col_cv1, col_cv2 = st.columns(2)
+                    with col_cv1:
+                        st.metric("CV Mean Accuracy", f"{ml_info.get('cv_mean_accuracy', 0):.4f}")
+                    with col_cv2:
+                        st.metric("CV Std Dev", f"{ml_info.get('cv_std_accuracy', 0):.4f}")
+
+                    class_names = ml_info.get('class_names', [])
+                    cm = ml_info.get('confusion_matrix', [])
+                    if cm and class_names:
+                        cm_fig = go.Figure(
+                            data=go.Heatmap(
+                                z=cm,
+                                x=class_names,
+                                y=class_names,
+                                colorscale='Blues',
+                                showscale=True,
+                                text=cm,
+                                texttemplate="%{text}"
+                            )
+                        )
+                        cm_fig.update_layout(
+                            title="Confusion Matrix",
+                            xaxis_title="Predicted Label",
+                            yaxis_title="True Label"
+                        )
+                        st.plotly_chart(cm_fig, use_container_width=True)
+
+                    roc_curves = ml_info.get('roc_curves', {})
+                    if roc_curves:
+                        roc_fig = go.Figure()
+                        for class_name, roc_data in roc_curves.items():
+                            roc_fig.add_trace(
+                                go.Scatter(
+                                    x=roc_data.get('fpr', []),
+                                    y=roc_data.get('tpr', []),
+                                    mode='lines',
+                                    name=f"{class_name} (AUC={roc_data.get('auc', 0):.3f})"
+                                )
+                            )
+                        roc_fig.add_trace(
+                            go.Scatter(
+                                x=[0, 1],
+                                y=[0, 1],
+                                mode='lines',
+                                name='Random Baseline',
+                                line={'dash': 'dash', 'color': 'gray'}
+                            )
+                        )
+                        roc_fig.update_layout(
+                            title='ROC Curve (One-vs-Rest)',
+                            xaxis_title='False Positive Rate',
+                            yaxis_title='True Positive Rate'
+                        )
+                        st.plotly_chart(roc_fig, use_container_width=True)
+
+                        auc_per_class = ml_info.get('roc_auc_per_class', {})
+                        if auc_per_class:
+                            auc_df = pd.DataFrame(
+                                {
+                                    'Class': list(auc_per_class.keys()),
+                                    'AUC': [round(v, 4) for v in auc_per_class.values()]
+                                }
+                            )
+                            st.markdown("**AUC per Kelas**")
+                            st.dataframe(auc_df, use_container_width=True)
+
+                    overfitting_gap = ml_info.get('overfitting_gap', 0.0)
+                    if ml_info.get('overfitting_warning', False):
+                        st.warning(
+                            f"Model berpotensi overfitting (gap train-test: {overfitting_gap:.2%})"
+                        )
+                    else:
+                        st.success(
+                            f"Tidak ada indikasi overfitting signifikan (gap train-test: {overfitting_gap:.2%})"
+                        )
 
                 # Hybrid comparison
                 st.markdown("---")
@@ -1494,8 +1579,16 @@ def main():
                 ml_status = ml_pred.get('prediction')
                 st.markdown(f"- Sistem Pakar: **{expert_status}**")
                 st.markdown(f"- ML Prediction: **{ml_status}**")
-                if expert_status != ml_status:
-                    st.warning(" Terjadi perbedaan antara sistem pakar dan machine learning")
+
+                hybrid_decision = get_hybrid_decision(
+                    expert_status=expert_status,
+                    ml_status=ml_status,
+                    ml_confidence=ml_pred.get('confidence', 0.0)
+                )
+
+                st.markdown(f"**Final Hybrid Decision:** {hybrid_decision.get('final_status')}")
+                st.markdown(f"**Confidence Level:** {hybrid_decision.get('confidence_level')}")
+                st.markdown(f"**Alasan:** {hybrid_decision.get('reason')}")
 
                 # Academic explanation
                 st.markdown("---")

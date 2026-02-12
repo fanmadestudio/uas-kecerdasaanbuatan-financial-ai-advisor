@@ -295,7 +295,15 @@ def display_liability_input_section(liabilities):
     return liabilities
 
 
-def generate_financial_report(assets, liabilities, monthly_income, monthly_expense, format_currency_func):
+def generate_financial_report(
+    assets,
+    liabilities,
+    monthly_income,
+    monthly_expense,
+    format_currency_func,
+    period_month=None,
+    period_year=None
+):
     """
     Generate complete financial report dalam format profesional.
     
@@ -305,6 +313,8 @@ def generate_financial_report(assets, liabilities, monthly_income, monthly_expen
         monthly_income (float): Pendapatan bulanan
         monthly_expense (float): Pengeluaran bulanan
         format_currency_func (callable): Fungsi format currency
+        period_month (str, optional): Nama bulan periode sesuai input user
+        period_year (int, optional): Tahun periode sesuai input user
     """
     # Calculate metrics
     metrics = calculate_financial_metrics(assets, liabilities, monthly_income, monthly_expense)
@@ -312,7 +322,14 @@ def generate_financial_report(assets, liabilities, monthly_income, monthly_expen
     # Get current date
     today = datetime.now()
     date_str = today.strftime("%d %B %Y")
-    period_str = today.strftime("Januari  Desember %Y")
+    # Use periode dari input user; fallback ke bulan/tahun saat ini
+    month_names = [
+        "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+        "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+    ]
+    resolved_month = period_month if period_month else month_names[today.month - 1]
+    resolved_year = int(period_year) if period_year else today.year
+    period_str = f"{resolved_month} {resolved_year}"
     
     # Get username from session state
     username = st.session_state.get('username', 'Pengguna')
