@@ -37,10 +37,10 @@ if exist "requirements.txt" (
     echo ❌ requirements.txt missing
 )
 
-if exist "data\finance_dummy.csv" (
-    echo ✅ data/finance_dummy.csv exists
+if exist "data\financial_training_data.csv" (
+    echo ✅ data/financial_training_data.csv exists
 ) else (
-    echo ❌ data/finance_dummy.csv missing
+    echo ❌ data/financial_training_data.csv missing
 )
 
 echo.
@@ -81,3 +81,4 @@ echo   2. streamlit run app.py
 echo.
 echo ============================================================
 pause
+

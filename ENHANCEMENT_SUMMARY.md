@@ -414,7 +414,7 @@ financial-ai-advisor/
 ├── ml_model.py               # Random Forest predictor
 ├── requirements.txt          # Dependencies (UPDATED!)
 ├── data/
-│   └── finance_dummy.csv     # Training dataset
+│   └── financial_training_data.csv     # Training dataset
 ├── README.md                 # Main documentation
 ├── GETTING_STARTED.txt       # Quick start guide
 ├── ENHANCEMENTS.md           # Detailed enhancements
@@ -479,3 +479,4 @@ Your AI Financial Decision Support System now features:
 **Status**: ✅ Complete & Production Ready  
 **Last Updated**: February 2026  
 **Version**: 2.0 (Enhanced)
+

@@ -11,7 +11,7 @@ This project includes:
   ✓ Rule-Based Expert System (IF-THEN rules)
   ✓ Machine Learning Model (Random Forest)
   ✓ Complete Streamlit Dashboard
-  ✓ Training Dataset (finance_dummy.csv)
+  ✓ Training Dataset (financial_training_data.csv)
   ✓ Full documentation (README.md)
 
 📁 PROJECT STRUCTURE
@@ -23,7 +23,7 @@ financial-ai-advisor/
 ├── ml_model.py               ← Machine learning predictor
 ├── requirements.txt          ← Python dependencies
 ├── data/
-│   └── finance_dummy.csv     ← Training dataset
+│   └── financial_training_data.csv     ← Training dataset
 └── README.md                 ← Full documentation
 
 🚀 HOW TO RUN
@@ -98,7 +98,7 @@ Expert System:
 ML Model:
   - Location: ml_model.py
   - Algorithm: Random Forest Classifier
-  - Training Data: finance_dummy.csv (30 scenarios)
+  - Training Data: financial_training_data.csv (30 scenarios)
   - Auto-Retrains: Yes (on first run)
 
 Streamlit UI:
@@ -194,3 +194,4 @@ All code is clean, documented, and well-structured.
 Ready to go! Run: streamlit run app.py
 
 Good luck! 🚀
+

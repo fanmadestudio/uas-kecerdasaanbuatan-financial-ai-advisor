@@ -1604,9 +1604,9 @@ def main():
 
                 # 2) Machine Learning - train and evaluate from real dataset
                 ml_info = None
-                with st.spinner('Melatih dan mengevaluasi model ML dari finance_dummy.csv...'):
+                with st.spinner('Melatih dan mengevaluasi model ML dari financial_training_data.csv...'):
                     try:
-                        ml_info = train_financial_model(data_path='data/finance_dummy.csv')
+                        ml_info = train_financial_model(data_path='data/financial_training_data.csv')
                         st.success(
                             f"Model selesai dilatih | Accuracy train: {ml_info.get('accuracy_train', 0):.2%} "
                             f"| Accuracy test: {ml_info.get('accuracy_test', 0):.2%}"
@@ -1619,7 +1619,7 @@ def main():
                     ml_pred = predict_financial_status(monthly_income, monthly_expense, savings, debt)
                 except FileNotFoundError:
                     # As a fallback, train then predict
-                    ml_info = train_financial_model(data_path='data/finance_dummy.csv')
+                    ml_info = train_financial_model(data_path='data/financial_training_data.csv')
                     ml_pred = predict_financial_status(monthly_income, monthly_expense, savings, debt)
 
                 st.subheader(" Machine Learning Prediction")

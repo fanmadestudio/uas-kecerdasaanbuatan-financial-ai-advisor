@@ -19,7 +19,7 @@ financial-ai-advisor/
 ├── ml_model.py               # Machine learning model (Random Forest)
 ├── requirements.txt          # Python dependencies
 ├── data/
-│   └── finance_dummy.csv     # Training dataset
+│   └── financial_training_data.csv     # Training dataset
 └── README.md                 # This file
 ```
 
@@ -96,7 +96,7 @@ With confidence scores for each class.
 
 ## 📊 Dataset Format
 
-The `finance_dummy.csv` contains:
+The `financial_training_data.csv` contains:
 
 - **income**: Monthly income (Rp)
 - **expense**: Monthly expense (Rp)
@@ -228,7 +228,7 @@ This system is designed for:
 
 - All required Python packages with versions
 
-### `finance_dummy.csv`
+### `financial_training_data.csv`
 
 - Training dataset
 - 30 financial scenarios
@@ -263,7 +263,7 @@ pip install -r requirements.txt
 
 ### Issue: CSV file not found
 
-**Solution**: Ensure `data/finance_dummy.csv` exists in the correct location.
+**Solution**: Ensure `data/financial_training_data.csv` exists in the correct location.
 
 ---
 
@@ -308,7 +308,7 @@ For questions or issues with the implementation, refer to the code comments and 
 - ✅ Personalized recommendations
 - ✅ Clean, readable code
 - ✅ Complete documentation
-- ✅ Dummy dataset with realistic data
+- ✅ Training dataset with realistic data
 - ✅ No placeholders - fully working code
 - ✅ Suitable for academic/university projects
 
@@ -316,3 +316,4 @@ For questions or issues with the implementation, refer to the code comments and 
 
 **Created**: February 2026  
 **Status**: Production Ready ✅
+

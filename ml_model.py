@@ -265,7 +265,7 @@ class FinancialMLModel:
         }
 
 
-def train_financial_model(data_path='data/finance_dummy.csv'):
+def train_financial_model(data_path='data/financial_training_data.csv'):
     """
     Convenience function to train the financial ML model.
     

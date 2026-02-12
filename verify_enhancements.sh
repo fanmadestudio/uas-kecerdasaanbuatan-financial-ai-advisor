@@ -34,10 +34,10 @@ else
     echo "❌ requirements.txt missing"
 fi
 
-if [ -d "data" ] && [ -f "data/finance_dummy.csv" ]; then
-    echo "✅ data/finance_dummy.csv exists"
+if [ -d "data" ] && [ -f "data/financial_training_data.csv" ]; then
+    echo "✅ data/financial_training_data.csv exists"
 else
-    echo "❌ data/finance_dummy.csv missing"
+    echo "❌ data/financial_training_data.csv missing"
 fi
 
 echo ""
@@ -131,3 +131,4 @@ echo "Next steps:"
 echo "1. pip install -r requirements.txt"
 echo "2. streamlit run app.py"
 echo ""
+
